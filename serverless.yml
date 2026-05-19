@@ -1,0 +1,71 @@
+service: taller-notify
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  region: us-east-1
+  stage: ${opt:stage, 'local'}
+  environment:
+    NOTIFICATIONS_TABLE: taller-notify-${self:provider.stage}-notifications
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:PutItem
+            - dynamodb:Scan
+          Resource: "arn:aws:dynamodb:${self:provider.region}:*:table/taller-notify-${self:provider.stage}-notifications"
+
+plugins:
+  - serverless-localstack
+
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost:4566
+    autostart: false
+  build:
+    esbuild: false
+
+functions:
+  sendOrderConfirmation:
+    name: taller-${self:provider.stage}-Notify-OrderConfirmation
+    handler: src/handlers/sendOrderConfirmation.handler
+    events:
+      - http:
+          method: post
+          path: /notifications/send-order-confirmation
+          cors: true
+
+  sendStockAlert:
+    name: taller-${self:provider.stage}-Notify-StockAlert
+    handler: src/handlers/sendStockAlert.handler
+    events:
+      - http:
+          method: post
+          path: /notifications/send-stock-alert
+          cors: true
+
+  getNotificationsLog:
+    name: taller-${self:provider.stage}-Notify-GetLog
+    handler: src/handlers/getNotificationsLog.handler
+    events:
+      - http:
+          method: get
+          path: /notifications
+          cors: true
+
+resources:
+  Resources:
+    NotificationsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: taller-notify-${self:provider.stage}-notifications
+        AttributeDefinitions:
+          - AttributeName: notificationId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: notificationId
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
